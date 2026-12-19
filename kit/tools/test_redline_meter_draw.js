@@ -1,6 +1,6 @@
 'use strict';
 
-// Redline HUD: the Recovery / Power meter on the standard, vector, digital and vfd layouts (hud-draw.js drawBarMeter,
+// Redline HUD: the Recovery / Power meter on the standard, vector, digital and vfd layouts (hud-draw.ts drawBarMeter,
 // drawGraphMeter): a thin row in each layout's own look under its rev bar / bar graph, not in the readouts row.
 //   node kit/tools/test_redline_meter_draw.js
 // - the fill: recovery left of the zero in the palette's low colour, drive right of it in the text colour (warm from
@@ -15,7 +15,7 @@ const path = require('path');
 const TH = require('./redline_test_harness');
 const ROOT = TH.ROOT;
 TH.hookKit();
-const Draw = require(path.join(ROOT, 'apps', 'redline', 'hud-draw'));
+const Draw = require('../../dist/tests/redline/src/render/hud-draw');
 const { Canvas, rgba } = require(path.join(ROOT, 'kit', 'runtime', 'canvas'));
 
 const tally = TH.counter(), ok = tally.ok;

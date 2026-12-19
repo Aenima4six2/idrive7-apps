@@ -373,7 +373,7 @@ const twinOf = (v) => ({ twin: v, detect: () => Promise.resolve(v), known: () =>
 test('Redline knock: the larger retard of the two banks; one unit: 0x13 never asked', async () => {
     const unhook = redlineHook();
     try {
-        const KnockWatch = require(path.join(ROOT, 'apps', 'redline', 'knock'));
+        const KnockWatch = require('../../dist/tests/redline/src/telemetry/knock');
         const unit = (retard, flag) => (k) => (k === '22 554C' ? [0x62, 0x55, 0x4C, s8(retard)] : k === '22 4A36' ? [0x62, 0x4A, 0x36, flag] : null);
         const run = async (l, twin) => {
             const logs = [], w = new KnockWatch({ log: { info: (m) => logs.push(m), warn: (m) => logs.push('W ' + m) } }, () => l, twin === undefined ? undefined : { twin: twinOf(twin) });
@@ -410,7 +410,7 @@ test('Redline knock: the larger retard of the two banks; one unit: 0x13 never as
 test('Redline fuel: both banks\' 5656 added, else OBD 5E, never one bank alone', async () => {
     const unhook = redlineHook();
     try {
-        const FuelWatch = require(path.join(ROOT, 'apps', 'redline', 'fuel'));
+        const FuelWatch = require('../../dist/tests/redline/src/telemetry/fuel');
         const K = 0.00119209 * 3.6;
         const unit = (raw5656, raw5e, raw4521) => (k) => (k === '22 5656' && raw5656 != null ? [0x62, 0x56, 0x56].concat(u16(raw5656))
             : k === '01 5E' && raw5e != null ? [0x41, 0x5E].concat(u16(raw5e)) : k === '22 4521' && raw4521 != null ? [0x62, 0x45, 0x21].concat(u16(raw4521))

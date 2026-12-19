@@ -1,9 +1,8 @@
 'use strict';
 // Every arrow Redline's HUD directions can be asked for, and sample turns: for the tests and the preview renders,
-// not shipped in the app (apps/redline/hud-nav.js draws them). The lists are the car's catalog's values
+// not shipped in the app (apps/redline/src/render/hud-nav.ts draws them). The lists are the car's catalog's values
 // (someip-interfaces.json, navigation.GuidingTypes); test_redline_hud_nav.js checks them against it when it's here.
-const path = require('path');
-const { TURN_DIRECTIONS } = require(path.join(__dirname, '..', '..', 'apps', 'redline', 'hud-nav'));
+const { TURN_DIRECTIONS } = require('../../dist/tests/redline/src/render/hud-nav');
 
 /*
  * Every value the car's catalog (someip-interfaces.json, navigation.GuidingTypes) has for what decides the arrow,

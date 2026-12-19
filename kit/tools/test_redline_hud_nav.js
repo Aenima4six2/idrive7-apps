@@ -1,6 +1,6 @@
 'use strict';
-// Redline's own directions on the HUD, the drawing side: hud-nav.js's picture (arrows, distance, street, lanes) and
-// hud.js's directions layer against a stand-in cluster-render and a stand-in nav.js. Node 8 compatible.
+// Redline's own directions on the HUD, the drawing side: hud-nav.ts's picture (arrows, distance, street, lanes) and
+// hud.ts's directions layer against a stand-in cluster-render and a stand-in nav.ts. Node 8 compatible.
 //   node kit/tools/test_redline_hud_nav.js
 const fs = require('fs');
 const path = require('path');
@@ -10,8 +10,8 @@ const ROOT = TH.ROOT;
 
 let cr = null;
 TH.hookKit({ clusterRender: TH.fakeClusterRender({ set: 'merge', onCreate: (c) => { cr = c; } }) });
-const Hud = require(path.join(ROOT, 'apps', 'redline', 'hud'));
-const N = require(path.join(ROOT, 'apps', 'redline', 'hud-nav'));
+const Hud = require('../../dist/tests/redline/src/hud/hud');
+const N = require('../../dist/tests/redline/src/render/hud-nav');
 // every arrow the car can ask for, and sample turns (test-only, not in the app)
 const C = require(path.join(__dirname, 'redline_nav_cases'));
 const { Canvas } = require(path.join(ROOT, 'kit', 'runtime', 'canvas'));
@@ -296,7 +296,7 @@ ok(lit(draw(C.SAMPLES.left, 'amber'), 0, N.NW).white === 0 && lit(draw(C.SAMPLES
     ok(cellOf(lane([], [], false, 'ELLIPSIS')).any.n > 6 && cellOf(lane([], [], false, 'ELLIPSIS')).bright.n === 0, 'more lanes than shown: dim dots');
 }
 
-// ---- the layer in hud.js -------------------------------------------------------------------------------------------
+// ---- the layer in hud.ts -------------------------------------------------------------------------------------------
 // ---- iDrive 8's HUD (cluster-render's hello: hud:353x203, all of it shown): the tach and directions inside it ----
 {
     const st = (v) => ({ get: (k) => v[k] });

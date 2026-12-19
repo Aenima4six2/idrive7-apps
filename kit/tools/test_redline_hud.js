@@ -9,7 +9,7 @@
 //   lift or the drop after a shift without a gear signal, and flags the limiter;
 // - the scripted demo drive stays in range; settings in the code exist in app.json and vice versa;
 // - 2.0.1's tyres: Redline's own reading, the readout and its 2x2 block, the tyre widget with every part, unit and label size;
-// - 2.0's electrical readouts: a petrol / diesel car never shows the hybrid ones; electrical.js reads what eDrive reads.
+// - 2.0's electrical readouts: a petrol / diesel car never shows the hybrid ones; electrical.ts reads what eDrive reads.
 
 const fs = require('fs');
 const path = require('path');
@@ -19,8 +19,8 @@ const APP = path.join(ROOT, 'apps', 'redline');
 
 // the app requires the kit as './kit/...' (where the build puts it)
 TH.hookKit();
-const Hud = require(path.join(APP, 'hud'));
-const Draw = require(path.join(APP, 'hud-draw'));
+const Hud = require('../../dist/tests/redline/src/hud/hud');
+const Draw = require('../../dist/tests/redline/src/render/hud-draw');
 const { Canvas } = require(path.join(ROOT, 'kit', 'runtime', 'canvas'));
 
 const tally = TH.counter(), ok = tally.ok;
@@ -29,7 +29,7 @@ const tally = TH.counter(), ok = tally.ok;
 const spec = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
 const declared = {};
 spec.settings.forEach((s) => { if (s.key) declared[s.key] = s; });
-const src = ['hud.js', 'hud-draw.js', 'main.js', 'hud-tyres.js', 'tyres.js', 'hud-signals.js'].map((f) => fs.readFileSync(path.join(APP, f), 'utf8')).join('\n');
+const src = ['src/hud/hud.ts', 'src/render/hud-draw.ts', 'src/main.ts', 'src/render/hud-tyres.ts', 'src/telemetry/tyres.ts', 'src/hud/hud-signals.ts'].map((f) => fs.readFileSync(path.join(APP, f), 'utf8')).join('\n');
 const used = {};
 src.replace(/settings\.(?:get|set)\('(hud[A-Za-z]*)'/g, (m, k) => { used[k] = true; return m; });
 src.replace(/on\('(hud[A-Za-z]*)'\)/g, (m, k) => { used[k] = true; return m; });
@@ -120,7 +120,7 @@ r = Hud.readoutsFor({ rpm: 5500 }, null, null, null, Object.assign({}, o, { rpm:
 ok(r[0] && r[0].value === '23°' && r[0].tone === 'cold', 'outside in °F, blue near freezing: ' + JSON.stringify(r));
 r = Hud.readoutsFor({ rpm: 5500, oil: 96, coolant: 97 }, null, null, null, Object.assign({}, o, { rpm: false, boost: false, torque: false, power: false, throttle: false, g: false, outside: false, gearbox: false, smartTemps: false, fahrenheit: true }), null);
 ok(r.some((it) => it.label === 'OIL' && it.value === '205°') && r.some((it) => it.label === 'WATER' && it.value === '207°'), 'oil and water in °F: ' + JSON.stringify(r));
-ok(/o\.fahrenheit \? c \* 9 \/ 5 \+ 32/.test(fs.readFileSync(path.join(APP, 'hud.js'), 'utf8')) && !/value: '96°'/.test(fs.readFileSync(path.join(APP, 'hud.js'), 'utf8')), 'test pattern sample: temps follow hudTempUnit');
+ok(/o\.fahrenheit \? \(c \* 9\) \/ 5 \+ 32/.test(fs.readFileSync(path.join(APP, 'src/hud/hud.ts'), 'utf8')) && !/value: '96°'/.test(fs.readFileSync(path.join(APP, 'src/hud/hud.ts'), 'utf8')), 'test pattern sample: temps follow hudTempUnit');
 r = Hud.readoutsFor({ rpm: 5500 }, null, null, null, Object.assign({}, o, { style: 'vfd', boost: false, torque: false, power: false, throttle: false, g: false, outside: false }), {});
 ok(!r.some((it) => it.label === 'RPM'), 'the VFD layout has its own rpm digits, no RPM readout');
 
@@ -294,9 +294,9 @@ for (let t = 0; t < Hud.DEMO_MS * 3; t += 37) {
     if (!(d.rpm >= 0 && d.rpm <= 8000 && d.gear >= 1 && d.gear <= 8 && d.pedal >= 0 && d.pedal <= 100)) { ok(false, 'demo out of range at ' + t + ': ' + JSON.stringify(d)); break; }
 }
 
-/* ---------- one helper writes the learned files whole (files.js writeAtomic), no copies of it ---------- */
+/* ---------- one helper writes the learned files whole (files.ts writeAtomic), no copies of it ---------- */
 {
-    const { writeAtomic } = require(path.join(APP, 'files'));
+    const { writeAtomic } = require('../../dist/tests/redline/src/logging/files');
     const os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'redline-files-')), f = path.join(dir, 'x.json');
     writeAtomic(f, '{"a":1}');
     ok(fs.readFileSync(f, 'utf8') === '{"a":1}' && !fs.existsSync(f + '.tmp'), 'writeAtomic: the file written, no temp file left');
@@ -304,9 +304,16 @@ for (let t = 0; t < Hud.DEMO_MS * 3; t += 37) {
     writeAtomic(path.join(dir, 'no', 'y.json'), 'x', { warn: (m) => said.push(m) }, 'limiter save');
     ok(said.length === 1 && /^limiter save: /.test(said[0]), 'writeAtomic: a failure logged, not thrown (' + said[0] + ')');
     fs.unlinkSync(f); fs.rmdirSync(dir);
-    fs.readdirSync(APP).filter((n) => /\.js$/.test(n) && n !== 'files.js').forEach((n) => {
-        const s = fs.readFileSync(path.join(APP, n), 'utf8');
-        ok(!/writeFileSync\([^;]*\.tmp/.test(s) && !/function writeAtomic/.test(s), n + ': its own temp-file write (use files.js writeAtomic)');
+    function sources(dir) {
+        return fs.readdirSync(dir).reduce((files, name) => {
+            const file = path.join(dir, name);
+            if (fs.statSync(file).isDirectory()) return files.concat(sources(file));
+            return /\.ts$/.test(name) && name !== 'files.ts' ? files.concat(file) : files;
+        }, []);
+    }
+    sources(path.join(APP, 'src')).forEach((n) => {
+        const s = fs.readFileSync(n, 'utf8');
+        ok(!/writeFileSync\([^;]*\.tmp/.test(s) && !/function writeAtomic/.test(s), n + ': its own temp-file write (use files.ts writeAtomic)');
     });
 }
 
@@ -347,7 +354,7 @@ for (let t = 0; t < Hud.DEMO_MS * 3; t += 37) {
 
 /* ---------- the indicators strip under the tach (issue #323) ---------- */
 {
-    const HS = require(path.join(APP, 'hud-signals'));
+    const HS = require('../../dist/tests/redline/src/hud/hud-signals');
     ok(HS.turnOf({ activeFunctionIndicateDirection: 'DAUERBLINKEN_LINKS' }) === 'left' && HS.turnOf({ activeFunctionIndicateDirection: 8 }) === 'right'
         && HS.turnOf({ activeFunctionIndicateDirection: 'WARNBLINKEN_MANUELL' }) === 'both' && HS.turnOf({ activeFunctionIndicateDirection: 'KEINE_FUNKTION' }) === null, 'turn signals by name and number');
     ok(HS.autoHoldOf({ statusAutoH: 'AUTOH_AKTIVIERT_UND_HAELT_FAHRZEUG' }) === 'holding' && HS.autoHoldOf({ statusAutoH: 1 }) === 'on'
@@ -357,7 +364,7 @@ for (let t = 0; t < Hud.DEMO_MS * 3; t += 37) {
         && HS.turnOf({ activeFunctionIndicateDirection: 'ANKUENDIGUNGSBLINKEN' }) === null, 'turn signals by shortened names (#330, #331: iDrive 8): the side from the name or the stalk');
     let t = 1000;
     const lines = [], ind = HS.start({ log: { info: (l) => lines.push(l) }, now: () => t }), h = ind.handlers();
-    ok(Object.keys(h).sort().join() === 'de.bmw.body.Light,de.bmw.chassis.VehicleStabilizationManagement,de.bmw.infotainment.vehicle.CDS2', 'its three interfaces, merged into the app\'s one watch each (main.js)');
+    ok(Object.keys(h).sort().join() === 'de.bmw.body.Light,de.bmw.chassis.VehicleStabilizationManagement,de.bmw.infotainment.vehicle.CDS2', 'its three interfaces, merged into the app\'s one watch each (main.ts)');
     Object.keys(h).forEach((i) => ok(spec.signals[i] && Object.keys(h[i]).every((f) => spec.signals[i][f]), i + ': in app.json'));
     ok(HS.viewOf(ind.value(), t) === null, 'nothing on: nothing drawn');
     h['de.bmw.body.Light'].StatusFunctionsIndicators({ activeFunctionIndicateDirection: 'DAUERBLINKEN_LINKS' });
@@ -469,7 +476,7 @@ for (let t = 0; t < Hud.DEMO_MS * 3; t += 37) {
     ok(cg && cg[1] > 200 && cg[0] < 100, 'Time: as the arrows, green (' + cg + ')');
     ok(cgr && cgr[0] < 170 && cgr[0] > 140, 'Time: grey (' + cgr + ')');
     ok(declared.hudIndClockColour && declared.hudIndClockColour.default === 'white' && declared.hudIndClockColour.when.hudIndMiddle[0] === 'clock', 'the time\'s colour: a setting, shown with the time in the middle');
-    ok(/key === 'hudClockUnit'/.test(require('fs').readFileSync(require('path').join(__dirname, '../../apps/redline/hud.js'), 'utf8')), '12 / 24 h: the strip drawn again');
+    ok(/key === 'hudClockUnit'/.test(require('fs').readFileSync(require('path').join(__dirname, '../../apps/redline/src/hud/hud.ts'), 'utf8')), '12 / 24 h: the strip drawn again');
     // the sixth comment on #323: Comfort's own indicators (shown or not, and their look), Sport's kept
     {
         const store = { hudIndColour: 'green', hudIndicators: true, hudComfortMode: 'own' }, base = settingsOf(store);
@@ -510,7 +517,7 @@ for (let t = 0; t < Hud.DEMO_MS * 3; t += 37) {
         {
             const l4 = []; let t4 = 10000;
             const b4 = HS.start({ log: { info: (l) => l4.push(l) }, now: () => t4 }), h4 = b4.handlers();
-            ok(!!(h4['de.bmw.infotainment.vehicle.CDS2'] && h4['de.bmw.infotainment.vehicle.CDS2'].statusIndicate), 'CDS2 statusIndicate watched (merged with the g-force fields in main.js)');
+            ok(!!(h4['de.bmw.infotainment.vehicle.CDS2'] && h4['de.bmw.infotainment.vehicle.CDS2'].statusIndicate), 'CDS2 statusIndicate watched (merged with the g-force fields in main.ts)');
             h4['de.bmw.body.Light'].StatusFunctionsIndicators({ activeFunctionIndicateDirection: 'DAUERBLINKEN_LINKS' });
             const cds = (n) => h4['de.bmw.infotainment.vehicle.CDS2'].statusIndicate({ statusIndicateDirection: n });
             [0, 690, 692, 688, 690, 691].forEach((d) => { t4 += d; cds(1); t4 += 345; cds(0); t4 -= 345; });
@@ -637,7 +644,7 @@ for (let t = 0; t < Hud.DEMO_MS * 3; t += 37) {
 
 /* ---------- the HUD looks page has every HUD setting (Settings shows them only with "All HUD options here") ---------- */
 {
-    const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
+    const main = fs.readFileSync(path.join(APP, 'src/main.ts'), 'utf8');
     const page = main.slice(main.indexOf('function drawLooks('), main.indexOf('function cycleRow('));
     const onPage = {};
     page.replace(/'([a-zA-Z]+)'/g, (m, k) => { onPage[k] = true; return m; });
@@ -690,7 +697,7 @@ for (let t = 0; t < Hud.DEMO_MS * 3; t += 37) {
     }
     // downshift arrows, "Best gear": the fewest drops into the power band (90 % of peak power on the curve)
     {
-        const SM = require(path.join(APP, 'shiftmap'));
+        const SM = require('../../dist/tests/redline/src/shifts/shiftmap');
         const curve = [[2000, 300], [3000, 400], [4000, 400], [5000, 380], [6000, 330], [6500, 300]];   // power peaks ~6000
         const band = SM.prototype.bandStart.call({ curve: () => curve }, 0.9);
         ok(band === 5000, 'power band starts at 5000 on a curve peaking near 6000 (' + band + ')');
@@ -706,7 +713,7 @@ for (let t = 0; t < Hud.DEMO_MS * 3; t += 37) {
     });
     // the launch score: standing starts timed by the kit's run timer, against the best (kept in a file)
     {
-        const LaunchScore = require(path.join(APP, 'launch'));
+        const LaunchScore = require('../../dist/tests/redline/src/shifts/launch');
         const os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'redline-launch-'));
         const quiet = { info() {}, warn() {} };
         let clock = 1e6;
@@ -860,7 +867,7 @@ for (let t = 0; t < Hud.DEMO_MS * 3; t += 37) {
     const dim = px(10 + Math.round(390 * 1.2), 10 + Math.round(9 * 1.2)), empty = px(10 + Math.round(120 * 1.2), 10 + Math.round(110 * 1.2));
     ok(JSON.stringify(empty) === JSON.stringify(bgc) && dim[0] < 120 && dim[1] < 120 && dim[3] === 255 && (dim[0] !== 40 || dim[1] !== 40), 'test pattern: scaled tach blends (dim ' + dim + ', empty ' + empty + ')');
     // the gearbox: a temperature the gearbox stopped giving is not served as fresh
-    const GearboxTemp = require(path.join(APP, 'gearbox'));
+    const GearboxTemp = require('../../dist/tests/redline/src/telemetry/gearbox');
     const g = new GearboxTemp({ log: { info() {}, warn() {} } }), replies = [70, null, null];
     g.rd = { value: () => Promise.resolve(replies.length ? replies.shift() : null), raws: {}, key: () => '', pick: {} };
     const realNow = Date.now; let now = 1e6; Date.now = () => now;
@@ -877,7 +884,7 @@ for (let t = 0; t < Hud.DEMO_MS * 3; t += 37) {
 }
 
 /* ---------- 2.0: the electrical readouts (12 V on every car, the hybrid battery only on a hybrid) ---------- */
-// x as electrical.js gives it on a plug-in hybrid
+// x as electrical.ts gives it on a plug-in hybrid
 const EX = { soc12: 82, v12: 14.23, hvSoc: 64.4, hvKw: -18.4, hvTemp: 27, hvVolt: 352.4 };
 const ALL_ON = { hudShowRpm: false, hudBoost: false, hudShowOil: false, hudShowWater: false, hudShowGearbox: false, hudShowLimit: false,
     hudShowBattSoc: true, hudShowBattVolt: true, hudShowHvSoc: true, hudShowHvPower: true, hudShowHvTemp: true, hudShowHvVolt: true };
@@ -917,10 +924,10 @@ const labels = (items) => items.map((r) => r.label).join(',');
     // every new signal interface is optional (a unit without it still installs Redline)
     ['de.bmw.infotainment.drivingexcitement.Efficiencytainment2', 'de.bmw.infotainment.lsc.LSCDataSink'].forEach((i) => ok(spec.signals[i] && spec.signals[i]._optional, i + ' is _optional'));
     // the electric share isn't shown until its scale is known (eDrive doesn't show it either): only logged raw
-    // (powerlog.js) so a drive can settle it, on an optional interface
+    // (powerlog.ts) so a drive can settle it, on an optional interface
     const kombi = spec.signals['de.bmw.infotainment.KombiIF'];
     ok(kombi && kombi._optional && Object.keys(kombi).filter((k) => k[0] !== '_').join() === 'statusDisplayElectricalPowerDistribution', 'KombiIF: the power distribution only, optional');
-    ok(!declared.hudShowEShare && !/eShare|ELECTRIC'|PowerDistribution/.test(fs.readFileSync(path.join(APP, 'hud.js'), 'utf8')), 'no electric-share readout');
+    ok(!declared.hudShowEShare && !/eShare|ELECTRIC'|PowerDistribution/.test(fs.readFileSync(path.join(APP, 'src/hud/hud.ts'), 'utf8')), 'no electric-share readout');
     // the recovery / power bar: hybrids only; fuel use on any car (2026-11-10)
     {
         const st = (o) => settingsOf(o);
@@ -943,17 +950,17 @@ const labels = (items) => items.map((r) => r.label).join(',');
     }
     ok(spec.signals['de.bmw.infotainment.vehicle.CDS'].statusBattery2 === 'rs', 'CDS.statusBattery2 subscribed');
     // the HUD looks page: hybrid switches only behind electrical.hybrid()
-    const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
+    const main = fs.readFileSync(path.join(APP, 'src/main.ts'), 'utf8');
     const el = main.slice(main.indexOf("studio.readouts === 'electric'"), main.indexOf("} else if (studio.panel === 'readouts') {"));
     ok(/if \(electrical\.hybrid\(\)\)/.test(el) && el.indexOf('hudShowHvSoc') > el.indexOf('electrical.hybrid()'), 'HUD looks: hybrid switches only on a hybrid');
 }
 
 /* ---------- 2.0.1: tyres (Redline's own reading; the readout; the tyre widget in the directions' corner) ---------- */
 {
-    const Tyres = require(path.join(APP, 'tyres'));
-    const HudTyres = require(path.join(APP, 'hud-tyres'));
+    const Tyres = require('../../dist/tests/redline/src/telemetry/tyres');
+    const HudTyres = require('../../dist/tests/redline/src/render/hud-tyres');
     // our own code: nothing of Car Vitals is required or read
-    ['tyres.js', 'hud-tyres.js', 'hud.js', 'hud-draw.js', 'main.js'].forEach((f) => {
+    ['src/telemetry/tyres.ts', 'src/render/hud-tyres.ts', 'src/hud/hud.ts', 'src/render/hud-draw.ts', 'src/main.ts'].forEach((f) => {
         const src = fs.readFileSync(path.join(APP, f), 'utf8');
         ok(!/require\([^)]*car_vitals|readFileSync\([^)]*car_vitals|car_vitals\/data|\.\.\/car_vitals/.test(src), f + ': nothing loaded or read from Car Vitals');
     });
@@ -1012,8 +1019,8 @@ const labels = (items) => items.map((r) => r.label).join(',');
     st.handlers()['de.bmw.infotainment.vehicle.TPMS'].statusTyrePressure({ actualValuePressureTyreFLH: 65535, actualValuePressureTyreFRH: 24 });
     ok(st.seen() && sv.hudTyresSeen === true, 'the first real pressure: hudTyresSeen set');
     // the HUD looks page: the TYRES tab and the Tyres readout switch only with tyres
-    const mainSrc = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
-    ok(/tyres\.seen\(\) \? \[\['tyres', 'Tyres'\]\]/.test(mainSrc) && /tyres\.seen\(\) \? \[\['Tyres', o\.tyres/.test(mainSrc), 'HUD looks: TYRES tab and Tyres switch only once tyres came');
+    const mainSrc = fs.readFileSync(path.join(APP, 'src/main.ts'), 'utf8');
+    ok(/tyres\.seen\(\)\s*\?\s*\[\['tyres', 'Tyres'\]\]/.test(mainSrc) && /tyres\.seen\(\)\s*\?\s*\[\['Tyres', o\.tyres/.test(mainSrc), 'HUD looks: TYRES tab and Tyres switch only once tyres came');
     ok(/tyres\.seen\(\) \? 'Tyre sensors' : 'No tyre sensors'/.test(mainSrc) && /electrical\.hybrid\(\) \? ' hybrid' : ' car'/.test(mainSrc), 'Learned page: the car (Petrol car, Diesel hybrid ...) and whether it has tyre sensors');
 
     // the widget (200 x 76, the directions' size): every part on and off, every unit, Normal and Clearer, °C and °F
@@ -1079,7 +1086,7 @@ const labels = (items) => items.map((r) => r.label).join(',');
 }
 
 function electricalChecks() {
-    const Electrical = require(path.join(APP, 'electrical'));
+    const Electrical = require('../../dist/tests/redline/src/telemetry/electrical');
     const { DidReader } = require(path.join(ROOT, 'kit', 'runtime', 'dids'));
     const edrive = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'edrive', 'app.json'), 'utf8')).config.battery;
     // the same reads as eDrive (its config.battery): 12 V candidates in order, the HV charge, voltage and current
@@ -1091,7 +1098,7 @@ function electricalChecks() {
     ok(Electrical.HV_V.map((c) => c.did).join() === edrive.fast.hvV.map((c) => c.did).join() && Electrical.HV_V.every((c, i) => c.factor === edrive.fast.hvV[i].fields.v.factor), 'electrical: pack voltage DIDs are eDrive\'s');
     ok(Electrical.HV_A[0].did === edrive.fast.hvI[0].did && Electrical.HV_A[0].bytes === edrive.fast.hvI[0].fields.a.bytes && Electrical.HV_A[0].signed === true, 'electrical: pack current is eDrive\'s DD69');
     // never another app's files: no /tmp, no file reads
-    const src = fs.readFileSync(path.join(APP, 'electrical.js'), 'utf8');
+    const src = fs.readFileSync(path.join(APP, 'src/telemetry/electrical.ts'), 'utf8');
     ok(!/\/tmp|require\('fs'\)|readFile/.test(src), 'electrical: reads the car, never another app\'s files');
 
     // the power read rate (setting hvPowerRate, Advanced): 1, 2 or 4 a second, 2 unless set, a change counted at the next turn
@@ -1221,7 +1228,7 @@ function electricalChecks() {
             return w._turn();
         }).then(() => ok(linkW.woke.indexOf(0x07) >= 0 && linkW.asked.join() === '7:DDBC' && w.fails.soc === 0, 'the once-a-minute try wakes the unit and asks it (' + linkW.woke.join() + ' / ' + linkW.asked.join() + ')'));
     }).then(() => {
-        // (2026-11-10 review) a clock the checks move: electrical.js and the reads stamp with Date.now; put back after
+        // (2026-11-10 review) a clock the checks move: electrical.ts and the reads stamp with Date.now; put back after
         const realNow = Date.now;
         let clock = realNow.call(Date);
         Date.now = () => clock;
@@ -1370,7 +1377,7 @@ function electricalChecks() {
         }).then(() => { Date.now = realNow; }, (e) => { Date.now = realNow; throw e; });
     }).then(() => {
         // knock: its start and its once-a-minute try wake the engine unit (electrical's 12 V reads ask it too)
-        const KnockWatch = require(path.join(APP, 'knock'));
+        const KnockWatch = require('../../dist/tests/redline/src/telemetry/knock');
         const linkK = linkFor({}); linkK.woke = []; linkK.wake = function (e) { this.woke.push(e); };
         const k = new KnockWatch({ log: log }, () => linkK);
         k.start(); k.stop();
@@ -1379,10 +1386,10 @@ function electricalChecks() {
         ok(linkK.woke.indexOf(0x12) >= 0, 'knock: the once-a-minute try wakes the engine unit');
         ok(typeof Hud.writeAtomic === 'function', 'Hud.writeAtomic still there (code from before 2.0 calls it)');
         // Play on HUD: the tyre sample only on a car that sends tyres
-        const hudSrc = fs.readFileSync(path.join(APP, 'hud.js'), 'utf8');
-        ok(/if \(playing\) return w\.show !== 'off' && settings\.get\('hudTyresSeen'\) === true/.test(hudSrc), 'Play on HUD: no tyre widget on a car without tyre sensors');
+        const hudSrc = fs.readFileSync(path.join(APP, 'src/hud/hud.ts'), 'utf8');
+        ok(/if \(playing\)\s+return w\.show !== 'off' && settings\.get\('hudTyresSeen'\) === true/.test(hudSrc), 'Play on HUD: no tyre widget on a car without tyre sensors');
         // the quiet log: the same kind of line once per 10 minutes, then with the count held back
-        const QuietLog = require(path.join(APP, 'quietlog'));
+        const QuietLog = require('../../dist/tests/redline/src/logging/quietlog');
         const lines = [], base = { info: (...a) => lines.push(a.join(' ')), warn: (...a) => lines.push('W ' + a.join(' ')), error: (...a) => lines.push('E ' + a.join(' ')), debug() {} };
         let t = 0;
         const q = QuietLog.wrap(base, () => t);

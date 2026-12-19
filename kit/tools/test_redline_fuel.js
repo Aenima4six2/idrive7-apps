@@ -1,10 +1,9 @@
 'use strict';
-// Redline's fuel reader (apps/redline/fuel.js): each source's scaling, the fallback order, staleness, the
+// Redline's fuel reader (apps/redline/src/telemetry/fuel.ts): each source's scaling, the fallback order, staleness, the
 // retry after failures, and the HUD item for every unit. A stand-in link with crafted replies. Node 8 compatible.
-const path = require('path');
 const TH = require('./redline_test_harness');
 TH.hookKit();
-const FuelWatch = require(path.join(TH.ROOT, 'apps', 'redline', 'fuel'));
+const FuelWatch = require('../../dist/tests/redline/src/telemetry/fuel');
 const smooth = FuelWatch.smooth, fuelItem = FuelWatch.fuelItem;
 const tally = TH.counter(), ok = tally.ok, sleep = TH.sleep;
 const near = (a, b, eps) => typeof a === 'number' && Math.abs(a - b) < (eps || 1e-6);

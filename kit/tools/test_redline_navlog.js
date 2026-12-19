@@ -1,8 +1,8 @@
 'use strict';
-// Redline's navigation probe (apps/redline/navlog.js): what it writes to redline-nav.log for the guidance
+// Redline's navigation probe (apps/redline/src/hud/navlog.ts): what it writes to redline-nav.log for the guidance
 // service's values, with stand-in signals. Node 8 compatible.
 const fs = require('fs'), os = require('os'), path = require('path');
-const NavLog = require(path.join(__dirname, '..', '..', 'apps', 'redline', 'navlog'));
+const NavLog = require('../../dist/tests/redline/src/hud/navlog');
 
 const TH = require('./redline_test_harness');
 const tally = TH.counter(), ok = tally.ok, sleep = TH.sleep;

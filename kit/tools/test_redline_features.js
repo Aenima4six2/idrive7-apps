@@ -9,10 +9,9 @@
 const path = require('path');
 const TH = require('./redline_test_harness');
 const ROOT = TH.ROOT;
-const APP = path.join(ROOT, 'apps', 'redline');
 TH.hookKit();
-const Hud = require(path.join(APP, 'hud'));
-const Draw = require(path.join(APP, 'hud-draw'));
+const Hud = require('../../dist/tests/redline/src/hud/hud');
+const Draw = require('../../dist/tests/redline/src/render/hud-draw');
 const { Canvas } = require(path.join(ROOT, 'kit', 'runtime', 'canvas'));
 const { spec, def } = TH.redlineDefaults();
 

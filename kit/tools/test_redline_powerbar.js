@@ -11,7 +11,7 @@ const path = require('path');
 const TH = require('./redline_test_harness');
 const ROOT = TH.ROOT;
 TH.hookKit();
-const Draw = require(path.join(ROOT, 'apps', 'redline', 'hud-draw'));
+const Draw = require('../../dist/tests/redline/src/render/hud-draw');
 const { Canvas, rgba } = require(path.join(ROOT, 'kit', 'runtime', 'canvas'));
 
 const tally = TH.counter(), ok = tally.ok;

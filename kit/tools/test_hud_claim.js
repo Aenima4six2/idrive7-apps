@@ -12,7 +12,7 @@ const ROOT = TH.ROOT;
 // a stand-in cluster-render: ready at once; pixels() answers nothing (whole pictures each time), no slot reports
 TH.hookKit({ clusterRender: TH.fakeClusterRender({ pixels: undefined, status: false }) });
 const { HudClaim } = require(path.join(ROOT, 'kit', 'runtime', 'hud_claim'));
-const Hud = require(path.join(ROOT, 'apps', 'redline', 'hud'));
+const Hud = require('../../dist/tests/redline/src/hud/hud');
 
 const tally = TH.counter(), ok = tally.ok, sleep = TH.sleep;
 const log = { info() {}, warn() {}, error() {} };

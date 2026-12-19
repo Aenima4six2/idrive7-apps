@@ -388,7 +388,7 @@ glass's edge. Checked for every size and position the settings allow.
   the lanes (`currentLaneGuiding`) and, for BMW's navigation, `conclusiveDart`. Proven on a G21 with CarPlay /
   Apple Maps; BMW navigation and Android Auto not yet. Waze over CarPlay gives the car no turns (checked on the
   G21, 2026-11-10), so it shows no directions: only apps that send their turns to the car can. The interfaces are the ones jaimeen77's Cluster Redline
-  (jaimeen77-cmyk/apps, MPL-2.0) reads; Redline's decoder and drawing are its own (`nav.js`, `hud-nav.js`).
+  (jaimeen77-cmyk/apps, MPL-2.0) reads; Redline's decoder and drawing are its own (`src/hud/nav.ts`, `src/render/hud-nav.ts`).
 - **Safety:** a turn older than 3 s isn't shown: a slow or failed reply, a reply without a turn or a busy head unit
   shows the tach without an arrow, never a stale one. An old turn never comes back after a route ends or changes
   hands (a reply asked before that is dropped); a route ends when CarPlay / Android Auto stop guiding, BMW's
@@ -505,7 +505,7 @@ twice within 5 s) resets them all.
 
 ### Redline (the real rev limit)
 
-`limiter.js` watches for the plateau the engine makes on its limiter:
+`src/shifts/limiter.ts` watches for the plateau the engine makes on its limiter:
 
 - in gear, moving and with warm oil;
 - the rpm stays within a 200 rpm band, with no trend, for 500 ms;
@@ -529,7 +529,7 @@ differs, or let Redline learn the limiter.
 
 ### Shift points, per gear
 
-`shiftmap.js` learns two things:
+`src/shifts/shiftmap.ts` learns two things:
 
 - **The full-load torque curve**, from the car's crankshaft torque signal. It's binned every
   250 rpm. Each bin is the highest value confirmed by 3 samples within 5 %, so part throttle and
@@ -741,7 +741,7 @@ Everything lives in the app's `data/` folder on the head unit
 
 | File | What | Size | Written |
 |---|---|---|---|
-| `redline.log`, `redline.log.1` | the app's log: at 256 KB it is renamed to `.1` over the older one | ≤ ~512 KB | on events, never per frame; the same kind of line at most every 10 min (`quietlog.js`) |
+| `redline.log`, `redline.log.1` | the app's log: at 256 KB it is renamed to `.1` over the older one | ≤ ~512 KB | on events, never per frame; the same kind of line at most every 10 min (`src/logging/quietlog.ts`) |
 | `redline-nav.log`, `redline-nav.log.1` | the navigation probe: the same, at 256 KB | ≤ ~512 KB | only while the HUD shows directions (and 10 s after) |
 | `redline-power.log`, `redline-power.log.1` | the car's own power meter and fuel-use displays, raw, with Redline's kW, l/h and speed beside them (to learn their scales) | ≤ ~512 KB | only while *Fuel* or the power bar is on, each value at most every 3 s, the first 30 min after each start |
 | `settings.json` | settings | small | when a setting changes |
@@ -776,7 +776,7 @@ so they needn't copy its scoring (bimmer-lab's HUD Widgets reads them, [bimmer-l
 current gear's point (lowered while the oil is cold: `cold`), `leadMs` the reaction lead, `mode` the gearbox
 programme (D / S / M, or null). It is written about once a second and at each shift, to a temp file renamed over
 it, so it's never read half-written; the folder is 0755 and the file 0644, readable by every app's user
-(`shareshift.js`).
+(`src/shifts/shareshift.ts`).
 
 ### Logs on the screen (Settings → Logs)
 
@@ -838,39 +838,51 @@ Useful lines:
 
 ## For developers
 
+From the repository root, run `npm ci` with Node.js 22.13+ and then `npm run emu`.
+The emulator rebuilds `src/main.ts` and its dependencies on save. The app bundle uses
+the same staged kit and Node 8 entry point as the JavaScript apps. The vendored cluster
+client remains JavaScript and is included in the bundle.
+
 | File | What |
 |---|---|
-| `main.js` | The app: the screen pages, settings, scoring, and the wiring of everything below |
-| `iat.js` | The intake air temperature for the Tach page, from the engine unit while that page shows |
-| `hud.js` | The HUD layer: connect, pace, smooth the rpm, decide what to show (readouts, grade, peak), send; `shiftCue()` (shared with the screen); the test pattern |
-| `hud-draw.js` | Drawing the HUD image: the six layouts, the palettes, 7-segment digits, lights, bar and bar graph, readouts, grade burst, shake, downshift arrows; the cached static layer |
-| `hud-theme.js` | What the HUD drawing files share: the grade colours, the grade burst's timing, label fitting |
-| `nav.js` | Directions, the data: decodes the route events, `conclusiveDart` and the lanes into the next turn; freshness (3 s) and giving way to BMW's card |
-| `navlog.js` | The navigation probe: subscribes to the guidance sources, asks the event list, writes `redline-nav.log`, hands every value to `nav.js` |
-| `hud-nav.js` | Directions, the picture (200x76, bottom right corner): thick white arrows, distance, street or lanes |
-| `call.js` | The phone ringing: the head unit's call state, so the HUD tach gives way to BMW's call card |
-| `limiter.js` | Learned rev limit |
-| `shiftmap.js` | Learned torque curve, gear ratios, per-gear shift points |
-| `files.js` | `writeAtomic`: the learned files written whole or not at all (temp file, then rename) |
-| `fuel.js` | Fuel use: the engine unit's fuel rate (read-only UDS / OBD), smoothed; the readout in l/100 km, mpg or km/l |
-| `powerlog.js` | The car's own power meter and fuel-use displays logged raw to `redline-power.log` (scale learning) |
-| `quietlog.js` | keeps redline.log small: the same kind of line at most every 10 minutes, with a count of the ones held back |
-| `gearbox.js` | Gearbox oil temperature (EGS `0x18` over read-only UDS 22, or SOME/IP BasicDataSet) |
-| `knock.js` | Knock retard from the engine unit (read-only UDS 22) |
-| `electrical.js` | 12 V and hybrid battery readouts (car signals and read-only UDS; hybrid found by the app) |
-| `tyres.js` | Tyre pressures, targets and temperatures from the car's signals; the Tyres readout and its colours |
-| `hud-tyres.js` | Drawing the tyre widget (200×76, the directions' corner): the car from above with its four tyres |
-| `cluster_render_client.js` | Vendored unchanged from robertnisipeanu/idrive-apps `native/cluster-render/js` (MPL-2.0) |
+| `src/main.ts` | The app: the screen pages, settings, scoring, and the wiring of everything below |
+| `src/runtime.ts` | Types for settings, logging, the app context and car samples |
+| `src/hud/hud-signals.ts` | Turn signals, clock, outside temperature and Auto Hold |
+| `src/render/hud-m.ts` | M-style HUD layouts |
+| `src/telemetry/dmegear.ts` | Engine gear for cars without a gearbox signal |
+| `src/shifts/shiftlab.ts`, `kickdown.ts`, `shiftpages.ts`, `shiftdemo.ts` | Shift timing, kickdown analysis, pages and demo data |
+| `src/shifts/launch.ts`, `shareshift.ts` | Launch timing and live shift data for other apps |
+| `src/logging/logview.ts` | Log viewer |
+| `src/telemetry/iat.ts` | The intake air temperature for the Tach page, from the engine unit while that page shows |
+| `src/hud/hud.ts` | The HUD layer: connect, pace, smooth the rpm, decide what to show (readouts, grade, peak), send; `shiftCue()` (shared with the screen); the test pattern |
+| `src/render/hud-draw.ts` | Drawing the HUD image: the six layouts, the palettes, 7-segment digits, lights, bar and bar graph, readouts, grade burst, shake, downshift arrows; the cached static layer |
+| `src/render/hud-theme.ts` | What the HUD drawing files share: the grade colours, the grade burst's timing, label fitting |
+| `src/hud/nav.ts` | Directions, the data: decodes the route events, `conclusiveDart` and the lanes into the next turn; freshness (3 s) and giving way to BMW's card |
+| `src/hud/navlog.ts` | The navigation probe: subscribes to the guidance sources, asks the event list, writes `redline-nav.log`, hands every value to `src/hud/nav.ts` |
+| `src/render/hud-nav.ts` | Directions, the picture (200x76, bottom right corner): thick white arrows, distance, street or lanes |
+| `src/hud/call.ts` | The phone ringing: the head unit's call state, so the HUD tach gives way to BMW's call card |
+| `src/shifts/limiter.ts` | Learned rev limit |
+| `src/shifts/shiftmap.ts` | Learned torque curve, gear ratios, per-gear shift points |
+| `src/logging/files.ts` | `writeAtomic`: the learned files written whole or not at all (temp file, then rename) |
+| `src/telemetry/fuel.ts` | Fuel use: the engine unit's fuel rate (read-only UDS / OBD), smoothed; the readout in l/100 km, mpg or km/l |
+| `src/logging/powerlog.ts` | The car's own power meter and fuel-use displays logged raw to `redline-power.log` (scale learning) |
+| `src/logging/quietlog.ts` | keeps redline.log small: the same kind of line at most every 10 minutes, with a count of the ones held back |
+| `src/telemetry/gearbox.ts` | Gearbox oil temperature (EGS `0x18` over read-only UDS 22, or SOME/IP BasicDataSet) |
+| `src/telemetry/knock.ts` | Knock retard from the engine unit (read-only UDS 22) |
+| `src/telemetry/electrical.ts` | 12 V and hybrid battery readouts (car signals and read-only UDS; hybrid found by the app) |
+| `src/telemetry/tyres.ts` | Tyre pressures, targets and temperatures from the car's signals; the Tyres readout and its colours |
+| `src/render/hud-tyres.ts` | Drawing the tyre widget (200×76, the directions' corner): the car from above with its four tyres |
+| `src/vendor/cluster_render_client.js` | Vendored unchanged from robertnisipeanu/idrive-apps `native/cluster-render/js` (MPL-2.0) |
 
-**Flow.** Car samples (about 10–20 a second) go to `main.js` `onSample`. From there they feed the
+**Flow.** Car samples (about 10–20 a second) go to `src/main.ts` `onSample`. From there they feed the
 screen's shift cue, `limiter.feed`, and `shiftMap.feed` (with fresh torque). The HUD has its own
 timer at the *Frame rate*. Each tick it reads `car.data()`, smooths the rpm between samples, runs
-its own shift cue and draws. Upshifts detected in `main.js` go to `hud.upshift()` for the reaction
+its own shift cue and draws. Upshifts detected in `src/main.ts` go to `hud.upshift()` for the reaction
 time.
 
 **Rules.**
 
-- **Node 8:** no `?.`, `??`, object spread, `Array.flat` or `Object.fromEntries`.
+- esbuild lowers modern syntax for Node 8.16.2. Avoid newer runtime APIs such as `Array.flat` and `Object.fromEntries`.
 - **Never let an error escape** a timer, signal or render path: MainApp wipes an app's data the
   first time it exits unexpectedly, and uninstalls it the second time. Every HUD callback goes
   through `safe()`.
@@ -895,9 +907,15 @@ time.
 **Checking changes without a car.**
 
 ```sh
-python kit/tools/build.py redline --preview-only
+npm run build:store    # refresh the SDK-free bundle after editing src/
+npm run check
+npm test    # includes the offline build and an eight-page smoke test
+python3 kit/tools/test_store_build.py
 node kit/tools/preview.js dist/redline preview/redline wait=4 render BTN_PAGE render BTN_PAGE render --set hud=on
 ```
+
+Commit `prebuilt/app.js` with its source changes so MGU Store can package Redline on the
+head unit without npm. The emulator always builds from `src/main.ts` during development.
 
 The preview forces demo data, so nothing is learned; seed `preview/redline/*.json` to see the
 Learned page filled. The repo's own checks are in `.github/workflows/app-tests.yml`.

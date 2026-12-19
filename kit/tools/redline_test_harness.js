@@ -4,7 +4,7 @@
 // - counter(): ok(cond, msg) counting checks and failures, printing FAIL lines;
 // - sleep(ms);
 // - hookKit(opts): the app requires the kit as './kit/...' (where the build puts it), mapped to kit/runtime, and
-//   './cluster_render_client' to opts.clusterRender when given;
+//   '../vendor/cluster_render_client' to opts.clusterRender when given;
 // - fakeClusterRender(opts): a stand-in cluster-render, ready at once, recording layers, pixels, effects and status asks;
 // - claimsDir(prefix): a temp folder with the HUD claims folder in it (MGU_HUD_CLAIMS), rmTree(p) to remove a folder;
 // - redlineDefaults(): Redline's app.json and its settings' defaults.
@@ -27,7 +27,7 @@ function hookKit(opts) {
     const load = Module._load;
     Module._load = function (req, parent, isMain) {
         if (req.startsWith('./kit/')) return load.call(this, path.join(ROOT, 'kit', 'runtime', req.slice(6)), parent, isMain);
-        if (fake && req === './cluster_render_client') return { ClusterRender: fake };
+        if (fake && req === '../vendor/cluster_render_client') return { ClusterRender: fake };
         return load.call(this, req, parent, isMain);
     };
 }

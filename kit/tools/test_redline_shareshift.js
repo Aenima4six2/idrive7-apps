@@ -1,6 +1,6 @@
 'use strict';
-// Redline's shift.json for other apps (apps/redline/shareshift.js; bimmer-lab/apps#4): written whole, readable by
-// every user, at most once a second unless forced (a shift), never throwing; main.js writes it from live data only.
+// Redline's shift.json for other apps (apps/redline/src/shifts/shareshift.ts; bimmer-lab/apps#4): written whole, readable by
+// every user, at most once a second unless forced (a shift), never throwing; main.ts writes it from live data only.
 //   node kit/tools/test_redline_shareshift.js
 const fs = require('fs');
 const os = require('os');
@@ -8,7 +8,7 @@ const path = require('path');
 const TH = require('./redline_test_harness');
 const ROOT = TH.ROOT;
 const APP = path.join(ROOT, 'apps', 'redline');
-const { ShiftShare } = require(path.join(APP, 'shareshift'));
+const { ShiftShare } = require('../../dist/tests/redline/src/shifts/shareshift');
 
 const tally = TH.counter(), ok = tally.ok;
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'redline-share-'));
@@ -36,10 +36,10 @@ let threw = false;
 try { bad.write(V, true); bad.write(V, true); } catch (e) { threw = true; }
 ok(!threw && warns.length === 1, 'a failure never throws and is logged once (' + warns.length + ')');
 
-// main.js: written from the sample loop and at each shift, never from the demo drive
-const src = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
-ok(/require\('\.\/shareshift'\)/.test(src) && /shareShift\(true\)/.test(src) && /shareShift\(false\)/.test(src), 'main.js writes it each sample (throttled) and at each shift');
-ok(/function shareShift\(force\) \{\s*const d = car\.data\(\);\s*if \(d\.demo\) return;/.test(src), 'main.js: never from the demo drive');
+// main.ts: written from the sample loop and at each shift, never from the demo drive
+const src = fs.readFileSync(path.join(APP, 'src/main.ts'), 'utf8');
+ok(/import \{ ShiftShare \} from '\.\/shifts\/shareshift'/.test(src) && /shareShift\(true\)/.test(src) && /shareShift\(false\)/.test(src), 'main.ts writes it each sample (throttled) and at each shift');
+ok(/function shareShift\(force: boolean\) \{\s*const d = car\.data\(\);\s*if \(d\.demo\) return;/.test(src), 'main.ts: never from the demo drive');
 
 try { fs.rmSync ? fs.rmSync(base, { recursive: true, force: true }) : null; } catch (e) { /* temp */ }
 console.log('redline shift.json: ' + tally.checks + ' checks, ' + tally.fails + ' failed');

@@ -1,6 +1,6 @@
 'use strict';
 
-// Redline's Logs page reading (apps/redline/logview.js):
+// Redline's Logs page reading (apps/redline/src/logging/logview.ts):
 //   node kit/tools/test_redline_logview.js
 // - the important lines only, newest first, from the end of the file (and of the older .1 when the newer is short);
 // - a cut at the start of the tail never shows half a line;
@@ -9,7 +9,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const LogView = require(path.join(__dirname, '..', '..', 'apps', 'redline', 'logview'));
+const LogView = require('../../dist/tests/redline/src/logging/logview');
 
 let checks = 0, fails = 0;
 const ok = (c, m) => { checks++; if (!c) { fails++; console.log('FAIL ' + m); } };
@@ -24,6 +24,8 @@ r = LogView.parse('2026-11-11 02:40:05.123 [E] guard: hud 0x323 0x1000400 0 disa
 ok(r.level === 'ERROR' && /^guard:/.test(r.msg) && isFinite(r.at), 'parse: a cluster-render-style line (' + JSON.stringify(r) + ')');
 r = LogView.parse('no time here');
 ok(!isFinite(r.at) && r.msg === 'no time here' && LogView.stamp(r.at) === '', 'parse: a line without a time');
+
+ok(LogView.parse('one\t\r\ntwo').msg === 'one two', 'parse: a run of control characters becomes one space');
 
 // load: the important lines, newest first
 const f = path.join(dir, 'redline.log');

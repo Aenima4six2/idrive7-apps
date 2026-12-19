@@ -2,7 +2,7 @@
 // Redline's shift timing pages (from Shift Lab, #253): an upshift under load is timed from the rpm peak to the new gear's
 // ratio, with its rpm drop and g dip; a lift-off shift is not counted; the pull per gear; kickdowns per mode (from the
 // torque jump: Redline does not read the pedal) and against the gearbox oil; the four pages drawn (demo and empty);
-// main.js feeds it from live data only. No SDK or car needed (Node 8 compatible):
+// main.ts feeds it from live data only. No SDK or car needed (Node 8 compatible):
 //   node kit/tools/test_redline_shiftlab.js
 const fs = require('fs');
 const path = require('path');
@@ -11,10 +11,10 @@ const ROOT = TH.ROOT, KIT = path.join(ROOT, 'kit', 'runtime'), APP = path.join(R
 TH.hookKit();
 const { Recorder } = require(path.join(KIT, 'record'));
 const themes = require(path.join(KIT, 'themes'));
-const { ShiftLog, perGear, pullCurves, pct, MAX } = require(path.join(APP, 'shiftlab'));
-const { KickLog, byMode, byBand, bandOf, torqueAt } = require(path.join(APP, 'kickdown'));
-const Pages = require(path.join(APP, 'shiftpages'));
-const shiftDemo = require(path.join(APP, 'shiftdemo'));
+const { ShiftLog, perGear, pullCurves, pct, MAX } = require('../../dist/tests/redline/src/shifts/shiftlab');
+const { KickLog, byMode, byBand, bandOf, torqueAt } = require('../../dist/tests/redline/src/shifts/kickdown');
+const Pages = require('../../dist/tests/redline/src/shifts/shiftpages');
+const shiftDemo = require('../../dist/tests/redline/src/shifts/shiftdemo');
 
 const tally = TH.counter(), ok = tally.ok;
 
@@ -136,7 +136,7 @@ const shg = new ShiftLog({ minTorque: 150 });
 ok(shg.shifts[0] && shg.shifts[0].gb === 55, 'an upshift keeps the gearbox oil temperature');
 
 
-// the pages, drawn as main.js draws them
+// the pages, drawn as main.ts draws them
 const TH_THEME = themes.theme('m_tricolour');
 function page(which, s) {
     const cv = new Recorder(1600, 520), text = cv.text.bind(cv), texts = [];
@@ -179,13 +179,13 @@ ok(/No kickdown seen yet/.test(emptyKick) && !/pedal/.test(emptyKick), 'Kickdown
 ok(/has not sent a gearbox oil temperature/.test(page('cold', none)), 'Cold vs hot empty: plain words');
 ok(Pages.PAGES.length === 4 && Pages.WHICH.length === 4, 'four pages after HUD looks');
 
-// main.js: fed in the live branch of the sample loop (never the demo drive), the tabs and the setting
-const src = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
-ok(/if \(!car\.data\(\)\.demo\) \{[\s\S]{0,800}feedLab\(d, t, tq\);/.test(src), 'main.js feeds the shift timing from live data only');
-ok(/concat\(ShiftPages\.PAGES\)/.test(src) && /const PAGES = 4 \+ ShiftPages\.PAGES\.length;/.test(src), 'main.js: the four tabs after HUD looks');
-ok(/writeAtomic\(LAB_FILE/.test(src), 'main.js: shiftlab.json written whole (temp file and rename)');
-ok(/!lab\.changed && !kick\.changed && Date\.now\(\) - labSavedAt < LAB_PULL_MS/.test(src) && /LAB_PULL_MS = 5 \* 60000/.test(src), 'main.js: the pull alone saved every 5 minutes, a shift or kick within 30 s');
-ok(/known: \(g\) => shiftMap\.ratio\(g\)/.test(src) && /new KickLog\(\{ fullTorque \}\)/.test(src), 'main.js: the shift map\'s ratios and full-load torque');
+// main.ts: fed in the live branch of the sample loop (never the demo drive), the tabs and the setting
+const src = fs.readFileSync(path.join(APP, 'src/main.ts'), 'utf8');
+ok(/if \(!car\.data\(\)\.demo\) \{[\s\S]{0,800}feedLab\(d, t, tq\);/.test(src), 'main.ts feeds the shift timing from live data only');
+ok(/concat\(ShiftPages\.PAGES\)/.test(src) && /const PAGES = 4 \+ ShiftPages\.PAGES\.length;/.test(src), 'main.ts: the four tabs after HUD looks');
+ok(/writeAtomic\(\s*LAB_FILE/.test(src), 'main.ts: shiftlab.json written whole (temp file and rename)');
+ok(/!lab\.changed && !kick\.changed && Date\.now\(\) - labSavedAt < LAB_PULL_MS/.test(src) && /LAB_PULL_MS = 5 \* 60000/.test(src), 'main.ts: the pull alone saved every 5 minutes, a shift or kick within 30 s');
+ok(/known: \(g\) => shiftMap\.ratio\(g\)/.test(src) && /new KickLog\(\{ fullTorque \}\)/.test(src), 'main.ts: the shift map\'s ratios and full-load torque');
 const spec = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
 ok(spec.settings.some((x) => x.key === 'labMinTorque' && x.default === 150), 'setting: Shift times: under load from (150 Nm)');
 

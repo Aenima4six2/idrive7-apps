@@ -10,7 +10,7 @@ Module._load = function (req, parent, isMain) {
     if (req.startsWith('./kit/')) return load.call(this, path.join(ROOT, 'kit', 'runtime', req.slice(6)), parent, isMain);
     return load.call(this, req, parent, isMain);
 };
-const { DmeGear, STALE_MS } = require(path.join(ROOT, 'apps', 'redline', 'dmegear'));
+const { DmeGear, STALE_MS } = require('../../dist/tests/redline/src/telemetry/dmegear');
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('FAIL ' + m); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -184,7 +184,7 @@ check('display data: not watched unless asked for', () => {
     assert(!newCar().h.functionalLibraryData, 'watched');
 });
 check('Redline asks for the display data gear and lists it (optional)', () => {
-    const red = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'redline', 'main.js'), 'utf8');
+    const red = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'redline', 'src/main.ts'), 'utf8');
     const spec = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'redline', 'app.json'), 'utf8'));
     assert(/new Car\(ctx, \[[^\]]*'dataGear'/.test(red), 'group');
     const s = spec.signals[Car.DATA_GEAR[0]];
@@ -192,7 +192,7 @@ check('Redline asks for the display data gear and lists it (optional)', () => {
 });
 
 check('Redline asks for it, Engine Config (its own Powertrain watch) doesn\'t', () => {
-    const red = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'redline', 'main.js'), 'utf8');
+    const red = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'redline', 'src/main.ts'), 'utf8');
     const la = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'live_adjustments', 'main.js'), 'utf8');
     assert(/new Car\(ctx, \[[^\]]*'clusterGear'/.test(red), 'redline');
     assert(!/'clusterGear'/.test(la), 'live_adjustments');

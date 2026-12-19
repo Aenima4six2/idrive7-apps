@@ -1,11 +1,11 @@
 'use strict';
-// Redline's intake air temperature for the Tach page (apps/redline/iat.js, issue #292): F40F first, OBD 0F when it
+// Redline's intake air temperature for the Tach page (apps/redline/src/telemetry/iat.ts, issue #292): F40F first, OBD 0F when it
 // is refused, the one that answered asked first after, the value kept 20 s and why a read missed, the back-off when the engine unit
 // gives none, and the Tach page asking only while it shows. A stand-in link with crafted replies. Node 8 compatible.
 const fs = require('fs'), path = require('path');
 const TH = require('./redline_test_harness');
 TH.hookKit();
-const IatWatch = require(path.join(TH.ROOT, 'apps', 'redline', 'iat'));
+const IatWatch = require('../../dist/tests/redline/src/telemetry/iat');
 const tally = TH.counter(), ok = tally.ok, sleep = TH.sleep;
 
 /** A fake ReadOnlyDiag: answers(key) -> reply bytes or null, key 'F40F' / 'OBD F'. */
@@ -69,9 +69,9 @@ async function poll(w) { w.busy = false; w._poll(); await sleep(15); }
     await poll(s.w);
     ok(s.link.asked.length > 0, 'asked again after a minute');
 
-    // 4. the Tach page asks only while it shows, never in the demo (main.js)
-    const main = fs.readFileSync(path.join(TH.ROOT, 'apps', 'redline', 'main.js'), 'utf8');
-    ok(/if \(page === 0 && ui\.isVisible\('MAIN'\) && !car\.data\(\)\.demo\) iat\.start\(\); else iat\.stop\(\);/.test(main), 'read only while the Tach page shows');
+    // 4. the Tach page asks only while it shows, never in the demo (main.ts)
+    const main = fs.readFileSync(path.join(TH.ROOT, 'apps', 'redline', 'src/main.ts'), 'utf8');
+    ok(/if \(page === 0 && ui\.isVisible\('MAIN'\) && !car\.data\(\)\.demo\) iat\.start\(\);\s+else iat\.stop\(\);/.test(main), 'read only while the Tach page shows');
     ok(/\['Coolant', d\.coolant/.test(main) && /\['IAT', air/.test(main) && !/'Water'/.test(main), 'Tach: Oil, Coolant, IAT (no "Water")');
 
     // 5. the warm shift band: a setting, off by default, its steps labelled

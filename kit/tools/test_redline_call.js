@@ -1,10 +1,9 @@
 'use strict';
 
-// Redline's call watch (call.js, issue #181): the head unit's call state -> "a call is ringing".
+// Redline's call watch (call.ts, issue #181): the head unit's call state -> "a call is ringing".
 //   node kit/tools/test_redline_call.js
 
-const path = require('path');
-const Call = require(path.join(__dirname, '..', '..', 'apps', 'redline', 'call'));
+const Call = require('../../dist/tests/redline/src/hud/call');
 let fails = 0, checks = 0;
 const ok = (c, m) => { checks++; if (!c) { fails++; console.log('FAIL ' + m); } };
 
