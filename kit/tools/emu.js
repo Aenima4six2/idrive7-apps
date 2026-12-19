@@ -3,10 +3,10 @@
  * emu.js - live emulator: a built app running with the real runtime, drawn in the browser by the car's
  * GPU draw engine (kit/renderd/src/gfx.c as WebAssembly, kit/emu/web/gfx/).
  *
- *   node kit/tools/emu.js redline [--port 8077] [--bg screenshot.png] [--no-touch]   ->  http://localhost:8077 (this computer only)
+ *   node kit/tools/emu.js redline [--port 8077] [--bg screenshot.png] [--no-touch] [--poll]   ->  http://localhost:8077 (this computer only)
  *
  * Three parts in this process:
- *   app       python3 kit/tools/build.py <id>, then dist/<id> in a child node (hu-stub.js: a stubbed head
+ *   app       python3 kit/tools/build.py <id> --preview-only, then dist/<id> in a child node (hu-stub.js: a stubbed head
  *             unit, settings in preview/emu/<id>/). A save under apps/<id>/ or kit/runtime/ builds and
  *             restarts it; a failed build keeps the old one running.
  *   renderer  the daemon side of kit/renderd/PROTOCOL.md on a Unix socket (MGU_RENDERD_SOCKET for the app):
@@ -56,6 +56,8 @@ const { spawn, fork } = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
 const WEB = path.join(ROOT, 'kit', 'emu', 'web');
 const args = process.argv.slice(2);
+const pollOption = args.indexOf('--poll');
+if (pollOption >= 0) args.splice(pollOption, 1);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const PORT = Number(opt('--port', 8077));
 const BG = (() => { const b = opt('--bg', null); return b ? path.resolve(b) : null; })();
@@ -67,7 +69,7 @@ const listApps = () => fs.readdirSync(path.join(ROOT, 'apps')).filter((d) => fs.
 /** { id: title } from each app's app.json (the HMI's tile labels) */
 const appTitles = () => listApps().reduce((o, id) => { try { o[id] = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', id, 'app.json'), 'utf8')).title || id; } catch (e) { o[id] = id; } return o; }, {});
 let appId = args[0];
-if (!appId || listApps().indexOf(appId) < 0) { console.error('usage: node kit/tools/emu.js <app> [--port 8077] [--bg file.png] [--no-touch]\napps: ' + listApps().join(' ')); process.exit(2); }
+if (!appId || listApps().indexOf(appId) < 0) { console.error('usage: node kit/tools/emu.js <app> [--port 8077] [--bg file.png] [--no-touch] [--poll]\napps: ' + listApps().join(' ')); process.exit(2); }
 // The Python on Windows is `python` (python.org) or the `py` launcher; `python3` is often only the Store stub.
 const PYTHON = process.platform === 'win32' ? 'python' : 'python3';
 // (a short path: Unix socket paths are limited to ~104 bytes). On Windows, Node's net server cannot
@@ -622,7 +624,7 @@ function build() {
     App.waiting = null;
     setStatus('building');
     let outText = '';
-    const p = App.building = spawn(PYTHON, [path.join(ROOT, 'kit', 'tools', 'build.py'), id], { cwd: ROOT });
+    const p = App.building = spawn(PYTHON, [path.join(ROOT, 'kit', 'tools', 'build.py'), id, '--preview-only'], { cwd: ROOT });
     p.stdout.on('data', (d) => { outText += d; });
     p.stderr.on('data', (d) => { outText += d; });
     p.on('error', (e) => { outText += String(e); });
@@ -714,6 +716,28 @@ function start(id) {
     });
 }
 
+// Windows-mounted drives under WSL may accept fs.watch without delivering events.
+// Watch files for edits and directories for adds, deletes and atomic saves.
+const poll = pollOption >= 0 || (/microsoft/i.test(os.release()) && /^\/mnt\/[a-z]\//i.test(ROOT));
+function pollTree(root, onChange) {
+    const files = [];
+    function add(dir) {
+        files.push(dir);
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+            if (/^\.|~$|\.swp$/.test(entry.name)) continue;
+            const file = path.join(dir, entry.name);
+            if (entry.isDirectory()) add(file);
+            else if (entry.isFile()) files.push(file);
+        }
+    }
+    add(root);
+    const subscriptions = files.map((file) => {
+        const changed = () => onChange('change', path.relative(root, file));
+        fs.watchFile(file, { interval: 750 }, changed);
+        return () => fs.unwatchFile(file, changed);
+    });
+    return { close() { subscriptions.forEach((stop) => stop()); } };
+}
 let watchers = [];
 function watch() {
     watchers.forEach((w) => w.close());
@@ -721,9 +745,10 @@ function watch() {
     const kick = (dir) => (ev, f) => {
         if (f && /(^|[/\\])\.|~$|\.swp$/.test(f)) return;            // editor temp files
         clearTimeout(t);
-        t = setTimeout(() => { appLog('info', 'emu: ' + path.relative(ROOT, path.join(dir, String(f || ''))) + ' changed'); build(); }, 150);
+        t = setTimeout(() => { if (poll) watch(); appLog('info', 'emu: ' + path.relative(ROOT, path.join(dir, String(f || ''))) + ' changed'); build(); }, 150);
     };
     watchers = [path.join(ROOT, 'apps', appId), path.join(ROOT, 'kit', 'runtime')].map((d) => {
+        if (poll) return pollTree(d, kick(d));
         let w;
         try { w = fs.watch(d, { recursive: true }, kick(d)); } catch (e) { w = fs.watch(d, kick(d)); }   // (recursive: macOS, Windows, Linux on Node 20+)
         w.on('error', (e) => appLog('warn', 'emu: watching ' + path.relative(ROOT, d) + ': ' + e.message));

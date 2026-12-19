@@ -6,3 +6,4 @@
 *.mgu binary
 kit/renderd/prebuilt/mgu-renderd binary
 *.pack binary
+apps/*/prebuilt/app.js linguist-generated=true

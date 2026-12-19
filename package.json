@@ -1,1 +1,27 @@
-{ "name": "mgu-app-kit", "private": true, "type": "commonjs" }
+{
+  "name": "mgu-app-kit",
+  "private": true,
+  "type": "commonjs",
+  "devDependencies": {
+    "@stylistic/eslint-plugin": "6.1.0",
+    "@types/node": "8.10.66",
+    "esbuild": "0.28.2",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "typescript": "6.0.3"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --deny-warnings --report-unused-disable-directives --ignore-pattern \"*.js\" apps",
+    "format": "oxlint -A correctness --fix --ignore-pattern \"*.js\" apps && oxfmt --write \"apps/*/src/**/*.ts\" && npm run format:spacing -- --fix",
+    "format:check": "oxfmt --check \"apps/*/src/**/*.ts\" && npm run format:spacing",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run check:store",
+    "build": "node kit/tools/build.mjs --preview-only",
+    "emu": "node kit/tools/emu.js redline",
+    "test:compile": "tsc",
+    "test": "npm run test:compile && npm run build && node kit/tools/redline_tests.js",
+    "build:store": "node kit/tools/build.mjs --prepare-store",
+    "check:store": "node kit/tools/build.mjs --check-store",
+    "format:spacing": "oxlint -c .oxlintrc.style.json --ignore-pattern \"*.js\" apps"
+  }
+}
