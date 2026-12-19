@@ -12,6 +12,15 @@ on:
       - 'kit/tools/fixtures/**'   # recorded car data the tests replay (redline-nav-carplay-*.txt)
       - 'kit/localization/**'
       - 'kit/tools/build.py'
+      - 'kit/tools/bundle.mjs'
+      - 'kit/tools/build.mjs'
+      - 'kit/tools/hu-stub.js'
+      - 'kit/tools/emu.js'
+      - 'mgu-repo.json'
+      - 'package*.json'
+      - 'tsconfig.json'
+      - '.ox*rc.json'
+      - '.oxlintrc.style.json'
       - 'kit/tools/pack_data.py'
       - 'kit/tools/localize.py'
       - 'kit/tools/import_diagnostic_ru.py'
@@ -29,6 +38,15 @@ on:
       - 'kit/tools/fixtures/**'   # recorded car data the tests replay (redline-nav-carplay-*.txt)
       - 'kit/localization/**'
       - 'kit/tools/build.py'
+      - 'kit/tools/bundle.mjs'
+      - 'kit/tools/build.mjs'
+      - 'kit/tools/hu-stub.js'
+      - 'kit/tools/emu.js'
+      - 'mgu-repo.json'
+      - 'package*.json'
+      - 'tsconfig.json'
+      - '.ox*rc.json'
+      - '.oxlintrc.style.json'
       - 'kit/tools/pack_data.py'
       - 'kit/tools/localize.py'
       - 'kit/tools/import_diagnostic_ru.py'
@@ -52,6 +70,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - name: Build the SDK-free Store bundles
+        run: npm run build:store
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-bundles
+          path: apps/*/prebuilt/app.js
+          if-no-files-found: error
+      - name: Verify the committed bundles match the fresh build
+        run: |
+          if [ -n "$(git status --porcelain -- 'apps/*/prebuilt/app.js')" ]; then
+            echo "::error::Run npm run build:store and commit the updated Store bundles."
+            exit 1
+          fi
+      - name: Type-check Redline, build the preview and run the Node 22 suites
+        run: npm test
       - run: python3 kit/tools/build.py live_data --preview-only
       - run: node kit/tools/test_hmi_language.js
       - run: node kit/tools/test_runtime.js
@@ -76,7 +112,6 @@ jobs:
       - run: node kit/tools/test_car_vitals.js
       - run: node kit/tools/test_car_vitals_tpms.js
       - run: node kit/tools/test_blend.js
-      - run: node kit/tools/test_car_gear.js
       - run: node kit/tools/test_dtc_idle.js
       - run: node kit/tools/test_faults_plausibility.js
       - run: node kit/tools/test_dev_report.js
@@ -84,29 +119,10 @@ jobs:
       - run: node kit/tools/test_signal_hunter.js
       - run: node kit/tools/gen_signal_hunter.js --check
       - run: node kit/tools/test_signals_poll.js
-      - run: node kit/tools/test_redline_dmegear.js
       - run: node kit/tools/test_vitals_program.js
-      - run: node kit/tools/test_twin_dme.js
-      - run: node kit/tools/test_redline_hud.js
-      - run: node kit/tools/test_hud_claim.js
-      - run: node kit/tools/test_redline_running.js
-      - run: node kit/tools/test_redline_navlog.js
-      - run: node kit/tools/test_redline_logview.js
-      - run: node kit/tools/test_redline_nav.js
-      - run: node kit/tools/test_redline_hud_nav.js
-      - run: node kit/tools/test_redline_features.js
-      - run: node kit/tools/test_redline_fuel.js
-      - run: node kit/tools/test_redline_iat.js
       - run: node kit/tools/test_diag_sleep_guard.js
       - run: node kit/tools/test_edrive_battery_control.js
       - run: node kit/tools/test_edrive_low_soc.js
-      - run: node kit/tools/test_redline_powerbar.js
-      - run: node kit/tools/test_redline_powerlog.js
-      - run: node kit/tools/test_redline_shareshift.js
-      - run: node kit/tools/test_redline_shiftlab.js
-      - run: node kit/tools/test_redline_meter_draw.js
-      - run: node kit/tools/test_redline_meter_m.js
-      - run: node kit/tools/test_redline_hud_cache.js
       - run: node kit/tools/test_ambient_config.js
       - run: node kit/tools/test_ambient_rgb.js
       - run: node kit/tools/test_coldstarts.js
@@ -145,42 +161,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # Compile on the development toolchain, then exercise those artifacts on the car's runtime.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run test:compile
+      - run: npm run build
       - uses: actions/setup-node@v4
         with:
           node-version: '8.16.2'
       - run: node --version
-      - run: node kit/tools/test_car_gear.js
+      - name: Simulate an offline Store install and render all eight pages on Node 8
+        run: python3 kit/tools/test_store_build.py
+      - name: Run the Redline suites on Node 8.16.2
+        run: node kit/tools/redline_tests.js
       - run: node kit/tools/test_dtc_idle.js
       - run: node kit/tools/test_faults_plausibility.js
       - run: node kit/tools/test_dev_report.js
       - run: node kit/tools/test_signals_poll.js
-      - run: node kit/tools/test_redline_dmegear.js
-      - run: node kit/tools/test_redline_hud.js
-      - run: node kit/tools/test_hud_claim.js
-      - run: node kit/tools/test_redline_running.js
-      - run: node kit/tools/test_redline_navlog.js
-      - run: node kit/tools/test_redline_logview.js
-      - run: node kit/tools/test_redline_nav.js
-      - run: node kit/tools/test_redline_hud_nav.js
-      - run: node kit/tools/test_redline_features.js
       - run: node kit/tools/test_ambient_rgb.js
       - run: node kit/tools/test_coldstarts.js
       - run: node kit/tools/test_wheelspin.js
       - run: node kit/tools/test_wheel.js
       - run: node kit/tools/test_fastkw.js
-      - run: node kit/tools/test_redline_fuel.js
-      - run: node kit/tools/test_redline_iat.js
       - run: node kit/tools/test_diag_sleep_guard.js
       - run: node kit/tools/test_edrive_battery_control.js
       - run: node kit/tools/test_edrive_low_soc.js
-      - run: node kit/tools/test_redline_powerbar.js
-      - run: node kit/tools/test_redline_powerlog.js
-      - run: node kit/tools/test_redline_shareshift.js
-      - run: node kit/tools/test_redline_shiftlab.js
-      - run: node kit/tools/test_redline_meter_draw.js
-      - run: node kit/tools/test_redline_meter_m.js
-      - run: node kit/tools/test_redline_hud_cache.js
-      - run: node kit/tools/test_twin_dme.js
       - run: node kit/tools/test_safe_boot.js
       - run: node kit/tools/test_panic.js
       - run: node kit/tools/test_signal_hunter.js

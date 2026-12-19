@@ -1,7 +1,7 @@
 # Live emulator
 
 Run an app on your computer, see it as the car draws it, and see each change you save in about
-a second. You need no car, no head unit VM and no Docker: only Node.js and Python, as for the build.
+a second. Use Node.js 22.13+ and Python. The emulator builds an offline preview, so you can run it without the BMW SDK.
 
 <p align="center">
   <img src="media/emulator-redline.png" alt="The emulator: Redline at 6600 rpm in 3rd gear, the panel at the bottom" width="100%"><br>
@@ -9,12 +9,15 @@ a second. You need no car, no head unit VM and no Docker: only Node.js and Pytho
 </p>
 
 ```sh
-python3 kit/tools/build.py redline     # once: emu.js builds again by itself after each save
-node kit/tools/emu.js redline          # then open http://localhost:8077
+npm ci                     # once, from the repository root
+npm run emu                # then open http://localhost:8077
 ```
+
+Use `npm run emu -- --port 8080` to pass options. For another app, run `node kit/tools/emu.js <id>`.
 
 | Option | Does |
 |---|---|
+| `--poll` | check for saved files every 750 ms on drives that miss native file notifications. Enabled automatically on Windows drives mounted under `/mnt` in WSL |
 | `--port 8080` | another port (default 8077); several emulators can run at the same time |
 | `--bg hmi.png` | a 1920 x 720 screenshot of your head unit's screen, shown instead of the HMI frame the page draws: it shows where the app leaves the screen see-through (the home and back column, the status corner). A photo of the screen does not line up |
 | `--no-touch` | start with touch routing off (see [Touch routing](#touch-routing)) |

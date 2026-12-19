@@ -244,36 +244,37 @@ cold). A **DEMO** badge shows when the data isn't from the car.
 
 **On your PC**
 
-Windows, macOS or Linux. You need just **Python** and **Node.js**: no Linux, no compiler, no
-Docker. The GPU renderer comes **prebuilt** in the repository
+Windows, macOS or Linux. Install **Python** and **Node.js** with npm. The GPU renderer comes **prebuilt** in the repository
 ([`kit/renderd/prebuilt/`](kit/renderd/prebuilt)), and the kit builder checks that it matches
 the renderer's source.
 
 | Tool | Needed for | Required? |
 |---|---|---|
 | **Python 3.6+** | `build.py` (packages the apps), `make_kit.py` (packs the car kit) | yes |
-| **Node.js 14+** | the build (draws the app icons), `extract_sdk.js`, `preview.js` | yes |
+| **Node.js 22.13+** with npm | TypeScript builds, tests and the emulator | yes for Redline and full builds |
 | **ssh / scp** (OpenSSH) | installing on the car (`push-to-car.sh` / `push-to-car.ps1`) | yes: built into Windows 10/11, macOS and Linux |
 | **Docker** | recompiling the GPU renderer `mgu-renderd` yourself | only if you change the renderer's C code |
 | **ffmpeg**, **bash** | `make_gif.sh`: recording animations like the ones above | optional |
 | **Pillow** (`pip install pillow`) | `bake_fonts.py`: re-baking the fonts | optional |
 
-No npm packages: the build uses only Node's and Python's standard libraries.
+Run `npm ci` in the repository root before building Redline or the full kit. The npm tools run
+on the development computer. The car still uses Node 8.16.2. Individual legacy JavaScript apps
+can still be built with Python and Node.js 14+ without installing npm dependencies.
 
 **Windows:** install Python from [python.org](https://www.python.org/downloads/) (tick *Add
 python.exe to PATH*) and Node.js LTS from [nodejs.org](https://nodejs.org/). That's all.
 
 **macOS:** `brew install python node` (Homebrew), or the installers from the same two sites.
 
-**Ubuntu / WSL:** `sudo apt install python3 nodejs openssh-client`. Node.js must be 14 or newer:
-Ubuntu 24.04 ships 18; on 22.04 and older the packaged one is too old, so use
-[nodejs.org](https://nodejs.org/) or nvm.
+**Ubuntu / WSL:** `sudo apt install python3 nodejs openssh-client`.
+Use [nodejs.org](https://nodejs.org/) or nvm if the packaged Node.js is older than 22.13.
 
 Check (any OS, in a terminal):
 
 ```sh
 python3 --version     # Windows: python --version
 node --version
+npm ci
 ```
 
 **Changing the renderer** (`kit/renderd/src`): then you need Docker
@@ -717,7 +718,30 @@ the old copy. The unit runs stock and the custom apps are simply hidden. Run
 
 ## 6. Writing your own app
 
-An app is two files in `apps/<id>/`: `app.json` (what it is) and `main.js` (what it does).
+Each app has an `apps/<id>/app.json` and one entry point. Legacy apps use `main.js`.
+TypeScript apps use `src/main.ts`. See [Redline](apps/redline/README.md#for-developers)
+for an example. The build bundles its app modules with esbuild into `javascript/app.js`
+for Node 8 and stages the shared kit alongside it. Keep app data outside `src/`.
+
+Run `npm run check` for strict TypeScript checking, Oxlint and formatting, `npm run format` to apply
+Oxfmt and ESLint Stylistic spacing rules, and `npm test` for the Redline suite and bundled preview. The TypeScript checks
+leave existing JavaScript apps alone. Use `npm run emu` for live editing without a BMW SDK.
+See [the development guide](agent.md) for the test layout.
+
+**Publishing TypeScript changes to MGU Store**
+
+Run `npm run build:store` and commit the generated `apps/<id>/prebuilt/app.js` with the
+source changes. `npm run check` verifies it against a fresh compile. The App tests workflow
+also rebuilds the bundles, uploads them as the `store-bundles` artifact and fails if they
+differ from the committed files. The bundles contain only app code. Keep the SDK and
+installable archives out of Git.
+
+The [Store build](https://github.com/robertnisipeanu/mgu-store/blob/main/docs/PUBLISHING.md#build-scripts)
+downloads the app folder and the files listed in `mgu-repo.json`. When the updater sets
+`MGU_OUT`, `build.py` checks the bundle against the downloaded sources and packages it
+with the shared kit and the unit's SDK. This works offline without npm on the head unit.
+Desktop builds and the emulator compile directly from source.
+
 `build.py` generates the BMW package around them: RHMI layout, entry point, icon, text bundles for
 UI language resources, manifest, permissions and runner. Add a catalog as
 `kit/runtime/locales/<tag>.json` (an editable `<tag>.tsv` can be synced with
@@ -873,7 +897,7 @@ kit/tools/make_gif.sh docs/media/redline.gif redline 6 6 --set coldGuard=false  
 </p>
 
 ```sh
-node kit/tools/emu.js redline                  # -> http://localhost:8077
+npm run emu                                   # Redline at http://localhost:8077
 node kit/tools/emu.js doom --port 8080 --bg hmi-screenshot.png
 node kit/tools/emu.js car_vitals --no-touch    # a renderer without touch routing
 ```
